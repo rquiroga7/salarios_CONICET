@@ -907,8 +907,20 @@ proj_y_trend = trend_vals_trend + delta_trend
 proj_y_bumped = proj_y_trend.copy()
 jun_2026 = pd.to_datetime("2026-06-01")
 oct_2026 = pd.to_datetime("2026-10-01")
-jun_idx = (proj_dates_trend == jun_2026).nonzero()[0][0]
-oct_idx = (proj_dates_trend == oct_2026).nonzero()[0][0]
+
+# If a bump date already passed (i.e. is before the start of the projection),
+# apply it from the first projected month onward.
+def _idx_at_or_after(dates, d):
+    exact = (dates == d).nonzero()[0]
+    if len(exact):
+        return exact[0]
+    after = (dates >= d).nonzero()[0]
+    if len(after):
+        return after[0]
+    return len(dates) - 1
+
+jun_idx = _idx_at_or_after(proj_dates_trend, jun_2026)
+oct_idx = _idx_at_or_after(proj_dates_trend, oct_2026)
 bump_jun = proj_y_trend[jun_idx] * 0.21
 bump_oct = proj_y_trend[oct_idx] * 0.03
 proj_y_bumped[jun_idx:] += bump_jun
@@ -1208,5 +1220,147 @@ plt.savefig("plots/grafico_salarios_CIC_bolsillo.png")
 plt.close()
 
 print("Saved: plots/grafico_salarios_CIC_bolsillo.png")
+
+
+# =====================
+# Gráfico CIC por hora (176 horas mensuales) - Estilo similar a grafico_salario_por_hora_profasis
+# Salario real de bolsillo por hora — Investigador asistente (CIC)
+# =====================
+
+# CIC salario_real ya viene ajustado por inflación a pesos de la última fecha
+HORAS_MENSUALES_CIC = 176
+df_cic_hora = pd.read_csv("datos/cic.csv", parse_dates=["fecha"]).sort_values("fecha").copy()
+df_cic_hora["salario_hora_ajustado"] = df_cic_hora["salario_real"] / HORAS_MENSUALES_CIC
+
+# Crear figura
+fig_cic_hora, ax_cic_hora = plt.subplots(figsize=(3840/300, 2700/300), dpi=300)
+
+# Fondos presidenciales (Macri sin leyenda, Fernández y Milei con nombre)
+ax_cic_hora.axvspan(pd.to_datetime("2015-12-01"), pd.to_datetime("2019-11-30"), color="#fff3b0")
+ax_cic_hora.axvspan(pd.to_datetime("2019-12-01"), pd.to_datetime("2023-11-30"), color="#cce5ff", label="Presidencia Fernández")
+ax_cic_hora.axvspan(pd.to_datetime("2023-12-01"), df_cic_hora["fecha"].max(), color="#e6ccff", label="Presidencia Milei")
+
+# Plot única serie: salario por hora ajustado por inflación (curva negra)
+ax_cic_hora.plot(df_cic_hora["fecha"], df_cic_hora["salario_hora_ajustado"], color="black", linewidth=4,
+                 marker='o', markersize=4, label="Salario por hora", zorder=2.7)
+
+# Punto nov-2023 (Ley de Emergencia Científica)
+nov_2023_h = pd.to_datetime("2023-11-01")
+if nov_2023_h in df_cic_hora["fecha"].values:
+    nov_2023_val_h = df_cic_hora.loc[df_cic_hora["fecha"] == nov_2023_h, "salario_hora_ajustado"].values[0]
+else:
+    nearest_idx_h = (df_cic_hora["fecha"] - nov_2023_h).abs().argmin()
+    nov_2023_val_h = df_cic_hora.iloc[nearest_idx_h]["salario_hora_ajustado"]
+
+last_date_h = df_cic_hora["fecha"].max()
+last_value_h = df_cic_hora["salario_hora_ajustado"].iloc[-1]
+
+# Línea horizontal punteada gris oscura desde nov-2023 hasta el final
+ax_cic_hora.hlines(y=nov_2023_val_h, xmin=nov_2023_h, xmax=last_date_h,
+                   colors='#404040', linestyles='dotted', linewidth=2,
+                   label='Ley de Emergencia Científica', zorder=2.6)
+
+# Texto sobre la línea punteada
+ax_cic_hora.text(pd.to_datetime("2025-01-01"), nov_2023_val_h * 1.01,
+                 "Ley de Emergencia Científica",
+                 color='#404040', fontsize=13, fontweight='bold',
+                 ha='center', va='bottom', zorder=2.8)
+
+# Etiqueta al final de la línea punteada (con borde gris oscuro, alineada a la derecha)
+ax_cic_hora.annotate(f'${nov_2023_val_h:.0f}',
+                     xy=(last_date_h, nov_2023_val_h),
+                     xytext=(5, 0),
+                     textcoords='offset points',
+                     color='#404040',
+                     fontsize=13,
+                     fontweight='bold',
+                     bbox=dict(boxstyle='round,pad=0.5', fc='white', ec='#404040', alpha=1, zorder=3),
+                     ha='left', va='center',
+                     arrowprops=dict(arrowstyle='->', connectionstyle='arc3,rad=0',
+                                     color='#404040', shrinkB=4, lw=2, zorder=2.5),
+                     zorder=3)
+
+# Flecha vertical desde el último punto negro hasta la línea punteada (roja, más gruesa)
+ax_cic_hora.annotate('',
+                     xy=(last_date_h, nov_2023_val_h),
+                     xytext=(last_date_h, last_value_h),
+                     arrowprops=dict(arrowstyle='->', color='red', lw=3, zorder=2.8))
+
+# Porcentaje de aumento necesario
+pct_increase_h = ((nov_2023_val_h - last_value_h) / last_value_h) * 100
+mid_y_h = (last_value_h + nov_2023_val_h) / 2
+ax_cic_hora.text(last_date_h, mid_y_h,
+                 f'+{pct_increase_h:.0f}%',
+                 color='red', fontsize=18, fontweight='bold',
+                 ha='left', va='center', zorder=2.9)
+
+# Definir puntos para etiquetas (último y nov-2023)
+points_cic_hora = [
+    (last_date_h, last_value_h, 'black', 5, 15),    # Last
+    (nov_2023_h, nov_2023_val_h, 'black', 5, -20),  # Nov 2023
+]
+
+# Crear etiquetas de texto con cajas
+for i, (date, value, color, dx, dy) in enumerate(points_cic_hora):
+    bbox_props = dict(boxstyle='round,pad=0.5', fc='white', ec=color, alpha=1, zorder=3)
+    if i == 1:
+        label_text = f'nov-2023\n${value:.0f}'
+    else:
+        label_text = f'${value:.0f}'
+    ax_cic_hora.annotate(
+        label_text,
+        xy=(date, value), xycoords='data',
+        xytext=(dx, dy), textcoords='offset points',
+        color=color, fontsize=13, fontweight='bold', bbox=bbox_props,
+        horizontalalignment='right' if dx < 0 else 'left',
+        verticalalignment='bottom' if dy > 0 else 'top',
+        arrowprops=dict(arrowstyle='->', connectionstyle='arc3,rad=0',
+                        color=color, shrinkB=4, lw=2, zorder=2.5),
+        zorder=3
+    )
+
+# Y axis setup: min fijo en 4000 y max fijo en 17000 (miles)
+ylim_min_hc = 4000
+ylim_max_hc = 17000
+ax_cic_hora.set_ylim(ylim_min_hc, ylim_max_hc)
+yticks_hc = np.arange(ylim_min_hc + 1000, ylim_max_hc + 1000, 1000)
+ax_cic_hora.set_yticks(yticks_hc)
+
+# Custom formatter para y-axis (miles, punto como separador de miles)
+ax_cic_hora.yaxis.set_major_formatter(plt.FuncFormatter(miles_formatter))
+
+# Líneas horizontales en cada tick
+for y in yticks_hc:
+    ax_cic_hora.axhline(y=y, color='gray', linestyle='--', linewidth=0.5)
+
+# X axis: 2020-2026
+ax_cic_hora.set_xlim(left=pd.to_datetime("2020-01-01"), right=pd.to_datetime("2026-11-01"))
+ax_cic_hora.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
+ticks_cic_hora = [pd.to_datetime(f"{y}-01-01") for y in range(2020, 2027)]
+ax_cic_hora.set_xticks(ticks_cic_hora)
+ax_cic_hora.tick_params(axis='x', rotation=45, labelsize=12)
+ax_cic_hora.tick_params(axis='y', labelsize=12)
+
+# Título
+last_date_cic_hora_str = f"{MONTH_NAMES[last_date_h.month]} de {last_date_h.year}"
+ax_cic_hora.set_title(f"Salario por hora Investigador Asistente (CIC)\nSalario real de bolsillo (en pesos de {last_date_cic_hora_str})", fontsize=28)
+ax_cic_hora.set_xlabel("Fecha", fontsize=20)
+ax_cic_hora.set_ylabel("Salario por hora (miles de pesos)", fontsize=16)
+ax_cic_hora.legend(fontsize=20, loc='lower left')
+
+# Footnote
+footnote_cic_hora = (
+    f"Inflación según INDEC (IPC). Se estima IPC constante para el último mes si no hay dato disponible.\n"
+    f"Serie reconstruida en base a actas paritarias de UPCN. Salario mensual dividido por {HORAS_MENSUALES_CIC} horas.\n"
+    f"Gráfico generado el {current_date}.\n{_AUTHOR}"
+)
+plt.figtext(0.5, 0.01, footnote_cic_hora, ha="center", fontsize=11, style='italic')
+
+# Guardar
+plt.tight_layout(rect=[0, 0.08, 1, 1])
+plt.savefig("plots/grafico_salario_por_hora_cic.png")
+plt.close()
+
+print("Saved: plots/grafico_salario_por_hora_cic.png")
 
 
