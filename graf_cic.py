@@ -98,8 +98,9 @@ ax.set_xticks(ticks)
 ax.tick_params(axis='x', rotation=45)
 for lbl in ax.get_xticklabels():
     lbl.set_ha('right')
-# Force CIC x-axis start at January 2016 and limit to July 2026
-ax.set_xlim(left=pd.to_datetime("2016-01-01"), right=pd.to_datetime("2026-07-01"))
+# Force CIC x-axis start at January 2016 and extend to the last available data point
+ax.set_xlim(left=pd.to_datetime("2016-01-01"),
+            right=df["fecha"].max() + pd.DateOffset(months=1))
 # Get the last date from the data
 MONTH_NAMES = {
     1: 'enero', 2: 'febrero', 3: 'marzo', 4: 'abril',
@@ -183,7 +184,8 @@ for lbl in axc.get_xticklabels():
     lbl.set_ha('right')
 
 # Set x-limits similar to CIC (but anchored to data range if earlier)
-axc.set_xlim(left=pd.to_datetime("2016-01-01"), right=pd.to_datetime("2026-07-01"))
+axc.set_xlim(left=pd.to_datetime("2016-01-01"),
+             right=df_con["fecha"].max() + pd.DateOffset(months=1))
 
 # Update title with dynamic date reference
 last_date_c = df_con["fecha"].max()
@@ -615,13 +617,8 @@ for i, (date, value, color, dx, dy) in enumerate(points_prof):
 # Y axis setup (límites calculados a partir de los datos para no recortar la serie)
 min_value_h = df_prof_hora["salario_hora_ajustado"].min()
 max_value_h = df_prof_hora["salario_hora_ajustado"].max()
-<<<<<<< HEAD
 ylim_min_h = np.floor(0.95 * min_value_h / 1000) * 1000
 ylim_max_h = np.ceil(1.08 * max_value_h / 1000) * 1000
-=======
-ylim_min_h = 6500
-ylim_max_h = 12500
->>>>>>> bfac47c50cf38a2feb18523a294c5049ce02fe21
 
 ax_prof_hora.set_ylim(ylim_min_h, ylim_max_h)
 yticks_h = np.arange(np.ceil(ylim_min_h / 1000) * 1000, ylim_max_h + 1, 1000)
@@ -815,13 +812,18 @@ plt.sca(ax_p)
 ax_p.tick_params(axis='x', rotation=45)
 for lbl in ax_p.get_xticklabels():
     lbl.set_ha('right')
-# Force x-axis start at January 1999 and limit to July 2026
-ax_p.set_xlim(left=pd.to_datetime("1999-01-01"), right=pd.to_datetime("2026-07-01"))
+# Force x-axis start at January 1999 and extend to the last available data point
+ax_p.set_xlim(left=pd.to_datetime("1999-01-01"),
+              right=df_prof_index["fecha"].max() + pd.DateOffset(months=1))
 
 last_date_p = df_prof_index["fecha"].max()
 last_date_str_p = f"{MONTH_NAMES[last_date_p.month]} de {last_date_p.year}"
 
-ax_p.set_title(f"Salario docente universitario de bolsillo ajustado por IPC\nProfesor Asistente (JTP) dedicación exclusiva ( en pesos de {last_date_str_p})", fontsize=24)
+fig_p.text(0.5, 0.975, "Salario docente universitario de bolsillo ajustado por IPC",
+           ha="center", va="top", fontsize=26)
+fig_p.text(0.5, 0.935,
+           f"Profesor Asistente (JTP) dedicación exclusiva — pesos de {last_date_str_p}",
+           ha="center", va="top", fontsize=17)
 ax_p.set_xlabel("Fecha", fontsize=18)
 ax_p.set_ylabel("Salario real (millones)", fontsize=18)
 ax_p.legend(loc='upper left', fontsize=14)
@@ -829,7 +831,7 @@ ax_p.legend(loc='upper left', fontsize=14)
 plt.figtext(0.98, 0.01, f"Salario de un profesor asistente (JTP) con 10 años de antigüedad. Salario nominal de {last_nominal_date.strftime('%Y-%m-%d')} = ${int(nominal_last_value):,}.\nGráfico generado el {current_date}. Por Rodrigo Quiroga. Ver github.com/rquiroga7/salarios_CONICET.\nDatos históricos (pre-2020) cortesía de Matías Sanchez, AGD-UBA.",
             ha="right", fontsize=12, style='italic')
 
-plt.tight_layout(rect=[0, 0.06, 1, 1])
+plt.tight_layout(rect=[0, 0.06, 1, 0.90])
 plt.savefig("plots/grafico_salarios_profasis.png")
 plt.close()
 
@@ -864,8 +866,9 @@ plt.sca(ax_h)
 ax_h.tick_params(axis='x', rotation=45)
 for lbl in ax_h.get_xticklabels():
     lbl.set_ha('right')
-# Force x-axis start at January 1999 and limit to July 2026
-ax_h.set_xlim(left=pd.to_datetime("1999-01-01"), right=pd.to_datetime("2026-07-01"))
+# Force x-axis start at January 1999 and extend to the last available data point
+ax_h.set_xlim(left=pd.to_datetime("1999-01-01"),
+              right=df_prof_index["fecha"].max() + pd.DateOffset(months=1))
 
 ax_h.set_title(f"Salario de bolsillo ajustado por IPC\nProfesor Asistente (JTP) — por hora (pesos de {last_date_str_p})", fontsize=26)
 ax_h.set_xlabel("Fecha", fontsize=18)
