@@ -615,11 +615,16 @@ for i, (date, value, color, dx, dy) in enumerate(points_prof):
 # Y axis setup (límites calculados a partir de los datos para no recortar la serie)
 min_value_h = df_prof_hora["salario_hora_ajustado"].min()
 max_value_h = df_prof_hora["salario_hora_ajustado"].max()
+<<<<<<< HEAD
 ylim_min_h = np.floor(0.95 * min_value_h / 1000) * 1000
 ylim_max_h = np.ceil(1.08 * max_value_h / 1000) * 1000
+=======
+ylim_min_h = 6500
+ylim_max_h = 12500
+>>>>>>> bfac47c50cf38a2feb18523a294c5049ce02fe21
 
 ax_prof_hora.set_ylim(ylim_min_h, ylim_max_h)
-yticks_h = np.arange(ylim_min_h + 1000, ylim_max_h + 1000, 1000)
+yticks_h = np.arange(np.ceil(ylim_min_h / 1000) * 1000, ylim_max_h + 1, 1000)
 ax_prof_hora.set_yticks(yticks_h)
 
 # X-axis: desde 2020 hasta el último dato, con margen para las etiquetas finales
