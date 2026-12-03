@@ -612,18 +612,19 @@ for i, (date, value, color, dx, dy) in enumerate(points_prof):
     )
     texts_prof.append(annotation)
 
-# Y axis setup
+# Y axis setup (límites calculados a partir de los datos para no recortar la serie)
 min_value_h = df_prof_hora["salario_hora_ajustado"].min()
 max_value_h = df_prof_hora["salario_hora_ajustado"].max()
-ylim_min_h = np.floor(0.9 * min_value_h / 1000) * 1000
-ylim_max_h = 11500
+ylim_min_h = np.floor(0.95 * min_value_h / 1000) * 1000
+ylim_max_h = np.ceil(1.08 * max_value_h / 1000) * 1000
 
 ax_prof_hora.set_ylim(ylim_min_h, ylim_max_h)
 yticks_h = np.arange(ylim_min_h + 1000, ylim_max_h + 1000, 1000)
 ax_prof_hora.set_yticks(yticks_h)
 
-# X-axis: 2020-2026
-ax_prof_hora.set_xlim(left=pd.to_datetime("2020-01-01"), right=pd.to_datetime("2026-11-01"))
+# X-axis: desde 2020 hasta el último dato, con margen para las etiquetas finales
+ax_prof_hora.set_xlim(left=pd.to_datetime("2020-01-01"),
+                      right=last_date + pd.DateOffset(months=6))
 
 # Add horizontal grid lines
 for y in yticks_h:
@@ -637,7 +638,7 @@ ax_prof_hora.yaxis.set_major_formatter(plt.FuncFormatter(miles_formatter))
 
 # X axis formatting
 ax_prof_hora.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
-ticks_prof = [pd.to_datetime(f"{y}-01-01") for y in range(2020, 2027)]
+ticks_prof = [pd.to_datetime(f"{y}-01-01") for y in range(2020, last_date.year + 2)]
 ax_prof_hora.set_xticks(ticks_prof)
 ax_prof_hora.tick_params(axis='x', rotation=45, labelsize=12)
 ax_prof_hora.tick_params(axis='y', labelsize=12)
@@ -1319,11 +1320,11 @@ for i, (date, value, color, dx, dy) in enumerate(points_cic_hora):
         zorder=3
     )
 
-# Y axis setup: min fijo en 4000 y max fijo en 17000 (miles)
-ylim_min_hc = 4000
-ylim_max_hc = 17000
+# Y axis setup: 7000-19000 (miles de pesos)
+ylim_min_hc = 7000
+ylim_max_hc = 19000
 ax_cic_hora.set_ylim(ylim_min_hc, ylim_max_hc)
-yticks_hc = np.arange(ylim_min_hc + 1000, ylim_max_hc + 1000, 1000)
+yticks_hc = np.arange(ylim_min_hc, ylim_max_hc + 1000, 1000)
 ax_cic_hora.set_yticks(yticks_hc)
 
 # Custom formatter para y-axis (miles, punto como separador de miles)
@@ -1333,10 +1334,11 @@ ax_cic_hora.yaxis.set_major_formatter(plt.FuncFormatter(miles_formatter))
 for y in yticks_hc:
     ax_cic_hora.axhline(y=y, color='gray', linestyle='--', linewidth=0.5)
 
-# X axis: 2020-2026
-ax_cic_hora.set_xlim(left=pd.to_datetime("2020-01-01"), right=pd.to_datetime("2026-11-01"))
+# X axis: desde 2020 hasta el último dato, con margen para las etiquetas finales
+ax_cic_hora.set_xlim(left=pd.to_datetime("2020-01-01"),
+                     right=last_date_h + pd.DateOffset(months=6))
 ax_cic_hora.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
-ticks_cic_hora = [pd.to_datetime(f"{y}-01-01") for y in range(2020, 2027)]
+ticks_cic_hora = [pd.to_datetime(f"{y}-01-01") for y in range(2020, last_date_h.year + 2)]
 ax_cic_hora.set_xticks(ticks_cic_hora)
 ax_cic_hora.tick_params(axis='x', rotation=45, labelsize=12)
 ax_cic_hora.tick_params(axis='y', labelsize=12)
@@ -1362,5 +1364,287 @@ plt.savefig("plots/grafico_salario_por_hora_cic.png")
 plt.close()
 
 print("Saved: plots/grafico_salario_por_hora_cic.png")
+
+
+# =====================
+# Gráfico Beca Doctoral CONICET por hora (176 horas mensuales)
+# Estilo equivalente a grafico_salario_por_hora_cic.png
+# =====================
+
+df_beca_plot = pd.read_csv("datos/beca_conicet.csv", parse_dates=["fecha"]).sort_values("fecha").copy()
+HORAS_MENSUALES_BECA = 176
+df_beca_plot["salario_hora"] = df_beca_plot["salario_real"] / HORAS_MENSUALES_BECA
+
+# Crear figura
+fig_beca, ax_beca = plt.subplots(figsize=(3840/300, 2700/300), dpi=300)
+
+# Fondos presidenciales (Fernández y Milei con nombre)
+ax_beca.axvspan(pd.to_datetime("2019-12-01"), pd.to_datetime("2023-11-30"), color="#cce5ff", label="Presidencia Fernández")
+ax_beca.axvspan(pd.to_datetime("2023-12-01"), df_beca_plot["fecha"].max(), color="#e6ccff", label="Presidencia Milei")
+
+# Plot única serie: salario por hora ajustado por inflación
+ax_beca.plot(df_beca_plot["fecha"], df_beca_plot["salario_hora"], color="black", linewidth=4,
+             marker='o', markersize=4, label="Salario por hora", zorder=2.7)
+
+# Punto nov-2023 (Ley de Emergencia Científica)
+nov_2023_beca = pd.to_datetime("2023-11-01")
+if nov_2023_beca in df_beca_plot["fecha"].values:
+    nov_2023_val_beca = df_beca_plot.loc[df_beca_plot["fecha"] == nov_2023_beca, "salario_hora"].values[0]
+else:
+    nearest_idx_beca = (df_beca_plot["fecha"] - nov_2023_beca).abs().argmin()
+    nov_2023_val_beca = df_beca_plot.iloc[nearest_idx_beca]["salario_hora"]
+
+last_date_beca = df_beca_plot["fecha"].max()
+last_value_beca = df_beca_plot["salario_hora"].iloc[-1]
+
+# Línea horizontal punteada desde nov-2023 hasta el final
+ax_beca.hlines(y=nov_2023_val_beca, xmin=nov_2023_beca, xmax=last_date_beca,
+               colors='#404040', linestyles='dotted', linewidth=2,
+               label='Ley de Emergencia Científica', zorder=2.6)
+
+# Texto sobre la línea punteada
+ax_beca.text(pd.to_datetime("2025-01-01"), nov_2023_val_beca * 1.01,
+             "Ley de Emergencia Científica",
+             color='#404040', fontsize=13, fontweight='bold',
+             ha='center', va='bottom', zorder=2.8)
+
+# Etiqueta al final de la línea punteada
+ax_beca.annotate(f'${nov_2023_val_beca:.0f}',
+                 xy=(last_date_beca, nov_2023_val_beca),
+                 xytext=(5, 0),
+                 textcoords='offset points',
+                 color='#404040',
+                 fontsize=13,
+                 fontweight='bold',
+                 bbox=dict(boxstyle='round,pad=0.5', fc='white', ec='#404040', alpha=1, zorder=3),
+                 ha='left', va='center',
+                 arrowprops=dict(arrowstyle='->', connectionstyle='arc3,rad=0',
+                                 color='#404040', shrinkB=4, lw=2, zorder=2.5),
+                 zorder=3)
+
+# Flecha vertical desde el último punto hasta la línea punteada
+ax_beca.annotate('',
+                 xy=(last_date_beca, nov_2023_val_beca),
+                 xytext=(last_date_beca, last_value_beca),
+                 arrowprops=dict(arrowstyle='->', color='red', lw=3, zorder=2.8))
+
+# Porcentaje de aumento necesario
+pct_increase_beca = ((nov_2023_val_beca - last_value_beca) / last_value_beca) * 100
+mid_y_beca = (last_value_beca + nov_2023_val_beca) / 2
+ax_beca.text(last_date_beca, mid_y_beca,
+             f'+{pct_increase_beca:.0f}%',
+             color='red', fontsize=18, fontweight='bold',
+             ha='left', va='center', zorder=2.9)
+
+# Etiquetas de último valor y nov-2023
+points_beca = [
+    (last_date_beca, last_value_beca, 'black', 5, 15),
+    (nov_2023_beca, nov_2023_val_beca, 'black', 5, -20),
+]
+for i, (date, value, color, dx, dy) in enumerate(points_beca):
+    bbox_props = dict(boxstyle='round,pad=0.5', fc='white', ec=color, alpha=1, zorder=3)
+    if i == 1:
+        label_text = f'nov-2023\n${value:.0f}'
+    else:
+        label_text = f'${value:.0f}'
+    ax_beca.annotate(
+        label_text,
+        xy=(date, value), xycoords='data',
+        xytext=(dx, dy), textcoords='offset points',
+        color=color, fontsize=13, fontweight='bold', bbox=bbox_props,
+        horizontalalignment='right' if dx < 0 else 'left',
+        verticalalignment='bottom' if dy > 0 else 'top',
+        arrowprops=dict(arrowstyle='->', connectionstyle='arc3,rad=0',
+                        color=color, shrinkB=4, lw=2, zorder=2.5),
+        zorder=3
+    )
+
+# Y axis: 6000-15000 (miles de pesos)
+ylim_min_beca = 6000
+ylim_max_beca = 15000
+ax_beca.set_ylim(ylim_min_beca, ylim_max_beca)
+yticks_beca = np.arange(ylim_min_beca, ylim_max_beca + 1000, 1000)
+ax_beca.set_yticks(yticks_beca)
+
+# Custom formatter for y-axis labels (miles, punto como separador de miles)
+def miles_formatter_beca(x, pos):
+    return f"{x/1000:.0f}".replace(",", ".")
+
+ax_beca.yaxis.set_major_formatter(plt.FuncFormatter(miles_formatter_beca))
+for y in yticks_beca:
+    ax_beca.axhline(y=y, color='gray', linestyle='--', linewidth=0.5)
+
+# X axis: desde 2020 hasta el último dato, con margen para las etiquetas finales
+ax_beca.set_xlim(left=pd.to_datetime("2020-01-01"),
+                 right=last_date_beca + pd.DateOffset(months=6))
+ax_beca.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
+ticks_beca = [pd.to_datetime(f"{y}-01-01") for y in range(2020, last_date_beca.year + 2)]
+ax_beca.set_xticks(ticks_beca)
+ax_beca.tick_params(axis='x', rotation=45, labelsize=12)
+ax_beca.tick_params(axis='y', labelsize=12)
+
+# Título
+last_date_beca_str = f"{MONTH_NAMES[last_date_beca.month]} de {last_date_beca.year}"
+ax_beca.set_title(f"Salario por hora Beca Doctoral CONICET\nSalario real de bolsillo (en pesos de {last_date_beca_str})", fontsize=28)
+ax_beca.set_xlabel("Fecha", fontsize=20)
+ax_beca.set_ylabel("Salario por hora (miles de pesos)", fontsize=16)
+ax_beca.legend(fontsize=20, loc='lower left')
+
+# Footnote
+footnote_beca = (
+    f"Inflación según INDEC (IPC). Se estima IPC constante para el último mes si no hay dato disponible.\n"
+    f"Serie reconstruida en base a publicaciones de CONICET y actas paritarias de UPCN. Estipendio mensual dividido por {HORAS_MENSUALES_BECA} horas.\n"
+    f"Gráfico generado el {current_date}.\n{_AUTHOR}"
+)
+plt.figtext(0.5, 0.01, footnote_beca, ha="center", fontsize=11, style='italic')
+
+# Guardar
+plt.tight_layout(rect=[0, 0.08, 1, 1])
+plt.savefig("plots/grafico_salario_por_hora_beca.png")
+plt.close()
+
+print("Saved: plots/grafico_salario_por_hora_beca.png")
+
+
+# =====================
+# Gráfico Beca Doctoral FONCYT (Agencia) por hora (176 horas mensuales)
+# Estilo equivalente a grafico_salario_por_hora_beca.png
+# Estipendio congelado desde junio de 2024 (sin aumentos)
+# =====================
+
+df_foncyt_plot = pd.read_csv("datos/foncyt.csv", parse_dates=["fecha"]).sort_values("fecha").copy()
+HORAS_MENSUALES_FONCYT = 176
+df_foncyt_plot["salario_hora"] = df_foncyt_plot["salario_real"] / HORAS_MENSUALES_FONCYT
+
+# Crear figura
+fig_foncyt, ax_foncyt = plt.subplots(figsize=(3840/300, 2700/300), dpi=300)
+
+# Fondos presidenciales (Fernández y Milei con nombre)
+ax_foncyt.axvspan(pd.to_datetime("2019-12-01"), pd.to_datetime("2023-11-30"), color="#cce5ff", label="Presidencia Fernández")
+ax_foncyt.axvspan(pd.to_datetime("2023-12-01"), df_foncyt_plot["fecha"].max(), color="#e6ccff", label="Presidencia Milei")
+
+# Plot única serie: salario por hora ajustado por inflación
+ax_foncyt.plot(df_foncyt_plot["fecha"], df_foncyt_plot["salario_hora"], color="black", linewidth=4,
+               marker='o', markersize=4, label="Salario por hora", zorder=2.7)
+
+# Punto nov-2023 (Ley de Emergencia Científica)
+nov_2023_foncyt = pd.to_datetime("2023-11-01")
+if nov_2023_foncyt in df_foncyt_plot["fecha"].values:
+    nov_2023_val_foncyt = df_foncyt_plot.loc[df_foncyt_plot["fecha"] == nov_2023_foncyt, "salario_hora"].values[0]
+else:
+    nearest_idx_foncyt = (df_foncyt_plot["fecha"] - nov_2023_foncyt).abs().argmin()
+    nov_2023_val_foncyt = df_foncyt_plot.iloc[nearest_idx_foncyt]["salario_hora"]
+
+last_date_foncyt = df_foncyt_plot["fecha"].max()
+last_value_foncyt = df_foncyt_plot["salario_hora"].iloc[-1]
+
+# Línea horizontal punteada desde nov-2023 hasta el final
+ax_foncyt.hlines(y=nov_2023_val_foncyt, xmin=nov_2023_foncyt, xmax=last_date_foncyt,
+                 colors='#404040', linestyles='dotted', linewidth=2,
+                 label='Ley de Emergencia Científica', zorder=2.6)
+
+# Texto sobre la línea punteada
+ax_foncyt.text(pd.to_datetime("2025-01-01"), nov_2023_val_foncyt * 1.01,
+               "Ley de Emergencia Científica",
+               color='#404040', fontsize=13, fontweight='bold',
+               ha='center', va='bottom', zorder=2.8)
+
+# Etiqueta al final de la línea punteada
+ax_foncyt.annotate(f'${nov_2023_val_foncyt:.0f}',
+                   xy=(last_date_foncyt, nov_2023_val_foncyt),
+                   xytext=(5, 0),
+                   textcoords='offset points',
+                   color='#404040',
+                   fontsize=13,
+                   fontweight='bold',
+                   bbox=dict(boxstyle='round,pad=0.5', fc='white', ec='#404040', alpha=1, zorder=3),
+                   ha='left', va='center',
+                   arrowprops=dict(arrowstyle='->', connectionstyle='arc3,rad=0',
+                                   color='#404040', shrinkB=4, lw=2, zorder=2.5),
+                   zorder=3)
+
+# Flecha vertical desde el último punto hasta la línea punteada
+ax_foncyt.annotate('',
+                   xy=(last_date_foncyt, nov_2023_val_foncyt),
+                   xytext=(last_date_foncyt, last_value_foncyt),
+                   arrowprops=dict(arrowstyle='->', color='red', lw=3, zorder=2.8))
+
+# Porcentaje de aumento necesario
+pct_increase_foncyt = ((nov_2023_val_foncyt - last_value_foncyt) / last_value_foncyt) * 100
+mid_y_foncyt = (last_value_foncyt + nov_2023_val_foncyt) / 2
+ax_foncyt.text(last_date_foncyt, mid_y_foncyt,
+               f'+{pct_increase_foncyt:.0f}%',
+               color='red', fontsize=18, fontweight='bold',
+               ha='left', va='center', zorder=2.9)
+
+# Etiquetas de último valor y nov-2023
+points_foncyt = [
+    (last_date_foncyt, last_value_foncyt, 'black', 5, 15),
+    (nov_2023_foncyt, nov_2023_val_foncyt, 'black', 5, -20),
+]
+for i, (date, value, color, dx, dy) in enumerate(points_foncyt):
+    bbox_props = dict(boxstyle='round,pad=0.5', fc='white', ec=color, alpha=1, zorder=3)
+    if i == 1:
+        label_text = f'nov-2023\n${value:.0f}'
+    else:
+        label_text = f'${value:.0f}'
+    ax_foncyt.annotate(
+        label_text,
+        xy=(date, value), xycoords='data',
+        xytext=(dx, dy), textcoords='offset points',
+        color=color, fontsize=13, fontweight='bold', bbox=bbox_props,
+        horizontalalignment='right' if dx < 0 else 'left',
+        verticalalignment='bottom' if dy > 0 else 'top',
+        arrowprops=dict(arrowstyle='->', connectionstyle='arc3,rad=0',
+                        color=color, shrinkB=4, lw=2, zorder=2.5),
+        zorder=3
+    )
+
+# Y axis: 4000-14000 (miles de pesos)
+ylim_min_foncyt = 4000
+ylim_max_foncyt = 14000
+ax_foncyt.set_ylim(ylim_min_foncyt, ylim_max_foncyt)
+yticks_foncyt = np.arange(ylim_min_foncyt, ylim_max_foncyt + 1000, 1000)
+ax_foncyt.set_yticks(yticks_foncyt)
+
+# Custom formatter for y-axis labels (miles, punto como separador de miles)
+def miles_formatter_foncyt(x, pos):
+    return f"{x/1000:.0f}".replace(",", ".")
+
+ax_foncyt.yaxis.set_major_formatter(plt.FuncFormatter(miles_formatter_foncyt))
+for y in yticks_foncyt:
+    ax_foncyt.axhline(y=y, color='gray', linestyle='--', linewidth=0.5)
+
+# X axis: desde el inicio de la serie hasta el último dato, con margen para las etiquetas finales
+ax_foncyt.set_xlim(left=pd.to_datetime("2022-01-01"),
+                   right=last_date_foncyt + pd.DateOffset(months=6))
+ax_foncyt.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
+ticks_foncyt = [pd.to_datetime(f"{y}-01-01") for y in range(2022, last_date_foncyt.year + 2)]
+ax_foncyt.set_xticks(ticks_foncyt)
+ax_foncyt.tick_params(axis='x', rotation=45, labelsize=12)
+ax_foncyt.tick_params(axis='y', labelsize=12)
+
+# Título
+last_date_foncyt_str = f"{MONTH_NAMES[last_date_foncyt.month]} de {last_date_foncyt.year}"
+ax_foncyt.set_title(f"Salario por hora Beca Doctoral FONCYT (Agencia)\nSalario real de bolsillo (en pesos de {last_date_foncyt_str})", fontsize=28)
+ax_foncyt.set_xlabel("Fecha", fontsize=20)
+ax_foncyt.set_ylabel("Salario por hora (miles de pesos)", fontsize=16)
+ax_foncyt.legend(fontsize=20, loc='lower left')
+
+# Footnote
+footnote_foncyt = (
+    f"Inflación según INDEC (IPC). Se estima IPC constante para el último mes si no hay dato disponible.\n"
+    f"Serie reconstruida en base a resoluciones de la Agencia I+D+i. Estipendio mensual dividido por {HORAS_MENSUALES_FONCYT} horas.\n"
+    f"Serie 2022-2023 reconstruida aplicando las variaciones relativas de la beca doctoral CONICET.\n"
+    f"Estipendio congelado desde junio de 2024, sin aumentos. Gráfico generado el {current_date}.\n{_AUTHOR}"
+)
+plt.figtext(0.5, 0.01, footnote_foncyt, ha="center", fontsize=11, style='italic')
+
+# Guardar
+plt.tight_layout(rect=[0, 0.10, 1, 1])
+plt.savefig("plots/grafico_salario_por_hora_foncyt.png")
+plt.close()
+
+print("Saved: plots/grafico_salario_por_hora_foncyt.png")
 
 

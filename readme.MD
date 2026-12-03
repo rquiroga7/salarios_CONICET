@@ -35,6 +35,10 @@ La carpeta `plots` contiene los siguientes gráficos:
 
 7. **Comparativa Profesor Asistente**: Salario nominal vs ajustado por inflación para profesores asistentes dedicación exclusiva (DE). ![Comparativa Profesor Asistente](./plots/grafico_nominal_vs_ajustado_profasis.png)
 
+8. **Salario por hora Beca Doctoral CONICET**: Estipendio real de bolsillo por hora (estipendio mensual dividido por 176 horas), con referencia a la Ley de Emergencia Científica (nov-2023). ![Salario por hora Beca Doctoral](./plots/grafico_salario_por_hora_beca.png)
+
+9. **Salario por hora Beca Doctoral FONCYT (Agencia)**: Estipendio real de bolsillo por hora, con el estipendio congelado desde junio de 2024 y referencia a la Ley de Emergencia Científica (nov-2023). La serie 2022-2023 se reconstruyó aplicando las variaciones relativas de la beca doctoral CONICET. ![Salario por hora Beca FONCYT](./plots/grafico_salario_por_hora_foncyt.png)
+
 
 ## Notas Adicionales
 
@@ -42,6 +46,6 @@ La carpeta `plots` contiene los siguientes gráficos:
 - Las series se reconstruyeron usando diversas fuentes oficiales (actas paritarias, recibos de sueldo).
 - Los gráficos incluyen períodos presidenciales marcados con diferentes colores de fondo.
 - Para el último mes, si no hay dato de inflación disponible aún, se toma el mismo que el mes anterior.
-- El archivo de inflación se descarga desde INDEC, url: https://www.indec.gob.ar/ftp/cuadros/economia/sh_ipc_06_25.xls
+- El archivo de inflación se descarga desde INDEC, url: https://www.indec.gob.ar/ftp/cuadros/economia/sh_ipc_divisiones.xls (serie completa; INDEC ya no publica los archivos mensuales `sh_ipc_MM_YY.xls`).
 
 Si tienes preguntas o necesitas más información sobre la metodología utilizada, no dudes en abrir un issue en este repositorio.

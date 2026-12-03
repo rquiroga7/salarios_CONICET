@@ -31,37 +31,34 @@ def read_ipc_from_xls(filename, start_date="2017-01-01"):
 
     return ipc
 
-def parse_ipc_filename(filename):
-    """
-    Parse IPC filename to extract month and year
-    """
-    # Remove .xls extension and split
-    parts = filename.replace('.xls', '').split('_')
-    month = int(parts[2])  # Get month number
-    year = int(parts[3])   # Get year number
-    return month, year
+# INDEC ya no publica los archivos mensuales sh_ipc_MM_YY.xls en esa ruta.
+# En su lugar mantiene este archivo único con la serie completa (misma hoja
+# "Índices IPC Cobertura Nacional" y misma estructura que los mensuales).
+SERIES_FILE = "sh_ipc_divisiones.xls"
 
 def download_ipc_file(filename, data_dir):
     """
     Downloads IPC file from INDEC website
     """
     url = f"https://www.indec.gob.ar/ftp/cuadros/economia/{filename}"
-    temp_path = data_dir / filename
+    temp_path = data_dir / (filename + ".tmp")
+    dest_path = data_dir / filename
     try:
         urllib.request.urlretrieve(url, temp_path)
-        # Verify it's a valid Excel file
+        # Verify it's a valid Excel file before replacing the previous one
         try:
             xlrd.open_workbook(temp_path)
-            return True
         except Exception as e:
-            # Not a valid Excel file, remove it
-            if temp_path.exists():
-                temp_path.unlink()
             print(f"Downloaded file is not valid: {e}")
             return False
+        os.replace(temp_path, dest_path)
+        return True
     except Exception as e:
         print(f"Error downloading {filename}: {e}")
         return False
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
 
 def update_ipc_data(df):
     """
@@ -69,52 +66,41 @@ def update_ipc_data(df):
     """
     data_dir = Path("datos")
     data_dir.mkdir(exist_ok=True)
-    
-    # Determinar archivo actual
-    try:
-        with open("version_IPC.txt", "r") as f:
-            current_file = f.read().strip()
-            current_path = data_dir / current_file
-    except FileNotFoundError:
-        raise FileNotFoundError("No se encontró el archivo version_IPC.txt. Por favor, asegúrate de que el archivo existe y contiene el nombre del último archivo IPC.")
-    
-    # Descargar archivo si no existe
-    if not current_path.exists():
-        print(f"Archivo {current_file} no encontrado. Descargando del sitio de INDEC...")
-        if not download_ipc_file(current_file, data_dir):
-            print(f"No se pudo descargar {current_file}")
+
+    series_path = data_dir / SERIES_FILE
+
+    # Descargar la serie actualizada desde INDEC
+    print(f"Descargando serie IPC actualizada: {SERIES_FILE}...")
+    downloaded = download_ipc_file(SERIES_FILE, data_dir)
+
+    # Si falla la descarga y no hay serie local, usar el último archivo mensual que quedó guardado
+    if not series_path.exists():
+        legacy_path = None
+        try:
+            with open("version_IPC.txt", "r") as f:
+                legacy_file = f.read().strip()
+            legacy_path = data_dir / legacy_file
+        except FileNotFoundError:
+            pass
+
+        if legacy_path is not None and legacy_path.exists():
+            print(f"No se pudo descargar la serie. Usando archivo local {legacy_path.name}...")
+            series_path = legacy_path
+        else:
+            print(f"No se pudo descargar {SERIES_FILE} y no hay datos locales disponibles")
             return None
-    
+
+    if downloaded:
+        # Update version file only if the downloaded file is valid
+        with open("version_IPC.txt", "w") as f:
+            f.write(SERIES_FILE)
+
     # Leer IPC actual
     try:
-        ipc = read_ipc_from_xls(current_path)
+        ipc = read_ipc_from_xls(series_path)
     except Exception as e:
-        print(f"Error leyendo archivo {current_file}: {e}")
+        print(f"Error leyendo archivo {series_path.name}: {e}")
         return None
-
-    # Intentar descargar archivo más reciente
-    try:
-        current_month, current_year = parse_ipc_filename(current_file)
-        # Calcular próximo mes
-        next_month = current_month + 1
-        next_year = current_year
-        if next_month > 12:
-            next_month = 1
-            next_year += 1
-        
-        next_file = f"sh_ipc_{next_month:02d}_{next_year % 100:02d}.xls"
-        print(f"Verificando si existe archivo más reciente: {next_file}...")
-        
-        if download_ipc_file(next_file, data_dir):
-            print(f"Archivo {next_file} descargado exitosamente. Actualizando datos...")
-            ipc = read_ipc_from_xls(data_dir / next_file)
-            # Update version file only if new file is valid
-            with open("version_IPC.txt", "w") as f:
-                f.write(next_file)
-        else:
-            print(f"Archivo {next_file} no disponible. Usando {current_file}...")
-    except Exception as e:
-        print(f"Error al intentar descargar archivo más reciente: {e}")
 
     # Estimar meses faltantes si es necesario
     while ipc["fecha"].max() < df["fecha"].max():
